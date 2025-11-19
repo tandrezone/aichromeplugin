@@ -51,13 +51,30 @@
 
     // Function to extract context from the DOM around the input element
     function extractDOMContext(element) {
-        const context = {
-            url: window.location.href,
-            title: document.title,
-            inputContext: getInputContext(element),
-            pageContext: getPageContext()
-        };
-        return context;
+        try {
+            const context = {
+                url: window.location.href,
+                title: document.title || 'Untitled Page',
+                inputContext: getInputContext(element),
+                pageContext: getPageContext()
+            };
+
+            // Add debug info to verify we're getting the right page
+            context.debug = {
+                hostname: window.location.hostname,
+                extensionId: chrome.runtime.id,
+                timestamp: new Date().toISOString()
+            };
+
+            return context;
+        } catch (error) {
+            console.warn('Error extracting DOM context:', error);
+            return {
+                url: window.location.href || 'unknown',
+                title: 'Error extracting context',
+                error: error.message
+            };
+        }
     }
 
     // Get context specific to the input element
@@ -108,39 +125,46 @@
     function getPageContext() {
         const context = {
             domain: window.location.hostname,
-            pathname: window.location.pathname
+            pathname: window.location.pathname,
+            protocol: window.location.protocol
         };
 
-        // Detect common page types
-        const bodyText = document.body.textContent.toLowerCase();
-        const url = window.location.href.toLowerCase();
+        try {
+            // Detect common page types
+            const bodyText = document.body ? document.body.textContent.toLowerCase() : '';
+            const url = window.location.href.toLowerCase();
 
-        // Common form types
-        if (url.includes('contact') || bodyText.includes('contact us')) {
-            context.pageType = 'contact_form';
-        } else if (url.includes('review') || bodyText.includes('review') || bodyText.includes('rating')) {
-            context.pageType = 'review_form';
-        } else if (url.includes('comment') || bodyText.includes('comment')) {
-            context.pageType = 'comment_section';
-        } else if (url.includes('profile') || url.includes('account') || bodyText.includes('profile')) {
-            context.pageType = 'profile_form';
-        } else if (url.includes('search') || bodyText.includes('search')) {
-            context.pageType = 'search';
-        } else if (url.includes('checkout') || url.includes('cart') || bodyText.includes('checkout')) {
-            context.pageType = 'checkout_form';
-        } else if (url.includes('login') || url.includes('signin') || bodyText.includes('sign in')) {
-            context.pageType = 'login_form';
-        } else if (url.includes('register') || url.includes('signup') || bodyText.includes('sign up')) {
-            context.pageType = 'registration_form';
-        }
+            // Common form types
+            if (url.includes('contact') || bodyText.includes('contact us')) {
+                context.pageType = 'contact_form';
+            } else if (url.includes('review') || bodyText.includes('review') || bodyText.includes('rating')) {
+                context.pageType = 'review_form';
+            } else if (url.includes('comment') || bodyText.includes('comment')) {
+                context.pageType = 'comment_section';
+            } else if (url.includes('profile') || url.includes('account') || bodyText.includes('profile')) {
+                context.pageType = 'profile_form';
+            } else if (url.includes('search') || bodyText.includes('search')) {
+                context.pageType = 'search';
+            } else if (url.includes('checkout') || url.includes('cart') || bodyText.includes('checkout')) {
+                context.pageType = 'checkout_form';
+            } else if (url.includes('login') || url.includes('signin') || bodyText.includes('sign in')) {
+                context.pageType = 'login_form';
+            } else if (url.includes('register') || url.includes('signup') || bodyText.includes('sign up')) {
+                context.pageType = 'registration_form';
+            }
 
-        // Get main headings for additional context
-        const headings = [];
-        const h1Elements = document.querySelectorAll('h1, h2, h3');
-        for (let i = 0; i < Math.min(3, h1Elements.length); i++) {
-            headings.push(h1Elements[i].textContent.trim().substring(0, 50));
+            // Get main headings for additional context
+            const headings = [];
+            const h1Elements = document.querySelectorAll('h1, h2, h3');
+            for (let i = 0; i < Math.min(3, h1Elements.length); i++) {
+                headings.push(h1Elements[i].textContent.trim().substring(0, 50));
+            }
+            context.headings = headings;
+
+        } catch (error) {
+            console.warn('Error getting page context:', error);
+            context.error = error.message;
         }
-        context.headings = headings;
 
         return context;
     }
@@ -176,7 +200,7 @@
 
             showAINotification('Processing your request...');
 
-            // Extract DOM context
+            // Extract DOM context from the current webpage
             const domContext = extractDOMContext(element);
 
             // Send message to background script to process AI request
