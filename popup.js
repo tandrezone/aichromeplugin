@@ -72,27 +72,33 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   function saveToHistory(question, response) {
-    chrome.storage.local.get(['history'], function(result) {
-      const history = result.history || [];
-      history.unshift({
-        question: question,
-        response: response,
-        timestamp: new Date().toISOString()
+    // Check if chrome.storage is available (extension context)
+    if (typeof chrome !== 'undefined' && chrome.storage) {
+      chrome.storage.local.get(['history'], function(result) {
+        const history = result.history || [];
+        history.unshift({
+          question: question,
+          response: response,
+          timestamp: new Date().toISOString()
+        });
+        
+        // Keep only last 10 entries
+        const trimmedHistory = history.slice(0, 10);
+        
+        chrome.storage.local.set({ history: trimmedHistory });
       });
-      
-      // Keep only last 10 entries
-      const trimmedHistory = history.slice(0, 10);
-      
-      chrome.storage.local.set({ history: trimmedHistory });
-    });
+    }
   }
 
   function loadHistory() {
-    chrome.storage.local.get(['lastResponse'], function(result) {
-      if (result.lastResponse) {
-        responseDiv.textContent = result.lastResponse;
-        responseDiv.className = 'response-box';
-      }
-    });
+    // Check if chrome.storage is available (extension context)
+    if (typeof chrome !== 'undefined' && chrome.storage) {
+      chrome.storage.local.get(['lastResponse'], function(result) {
+        if (result.lastResponse) {
+          responseDiv.textContent = result.lastResponse;
+          responseDiv.className = 'response-box';
+        }
+      });
+    }
   }
 });
